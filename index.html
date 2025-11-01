@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regression Diagnostics Explainer</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Mobile Warning Banner -->
+    <div id="mobileWarning" class="mobile-warning hidden">
+        <i class="fas fa-exclamation-triangle"></i>
+        <span>⚠ This tool is optimized for desktop/laptop devices. Mobile functionality is not guaranteed.</span>
+        <button onclick="closeMobileWarning()" class="close-btn">×</button>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="container">
+            <h1><i class="fas fa-chart-line"></i> Regression Diagnostics Explainer</h1>
+            <button id="closeSessionBtn" class="close-session-btn" onclick="closeSession()">
+                <i class="fas fa-sign-out-alt"></i> Close Session
+            </button>
+        </div>
+    </header>
+
+    <!-- Privacy Notice -->
+    <div class="privacy-notice">
+        <div class="container">
+            <i class="fas fa-lock"></i>
+            <strong>Data Privacy:</strong> All data processing occurs locally on your device. Your data never leaves your computer and is not transmitted to any server. This tool complies with GDPR regulations. When you close this session, all data is permanently deleted from your browser.
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container main-content">
+        
+        <!-- Pyodide Loading Progress -->
+        <div id="loadingSection" class="section">
+            <h2>Initializing Python Environment</h2>
+            <div class="progress-container">
+                <div class="progress-bar" id="pyodideProgressBar">
+                    <div class="progress-fill" id="pyodideProgressFill"></div>
+                </div>
+                <div class="progress-text" id="pyodideProgressText">Loading Python environment... 0%</div>
+                <div class="progress-estimate" id="pyodideProgressEstimate">Estimated time: ~20 seconds</div>
+            </div>
+            <div class="loading-stages" id="loadingStages">
+                <div class="stage-item">
+                    <span class="stage-icon" id="stage1Icon">⏳</span>
+                    <span>Downloading runtime</span>
+                </div>
+                <div class="stage-item">
+                    <span class="stage-icon" id="stage2Icon">⏳</span>
+                    <span>Loading libraries</span>
+                </div>
+                <div class="stage-item">
+                    <span class="stage-icon" id="stage3Icon">⏳</span>
+                    <span>Ready</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Application (hidden until Pyodide loads) -->
+        <div id="appSection" class="hidden">
+            
+            <!-- Step 1: Upload Dataset -->
+            <div class="section">
+                <h2><span class="step-number">1</span> Upload Dataset</h2>
+                <div class="upload-zone" id="uploadZone">
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                    <p class="upload-text">Drag and drop CSV or Excel file here</p>
+                    <p class="upload-subtext">or click to browse</p>
+                    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" hidden>
+                    <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">
+                        Browse Files
+                    </button>
+                </div>
+                <div id="dataInfo" class="data-info hidden">
+                    <div class="info-item">
+                        <i class="fas fa-file"></i>
+                        <span id="fileName"></span>
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-table"></i>
+                        <span id="dataShape"></span>
+                    </div>
+                    <button class="btn btn-small btn-secondary" onclick="clearData()">
+                        <i class="fas fa-times"></i> Clear Data
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Model Specification -->
+            <div class="section hidden" id="modelSection">
+                <h2><span class="step-number">2</span> Specify Regression Model</h2>
+                
+                <div class="form-group">
+                    <label for="modelType">Model Type:</label>
+                    <select id="modelType" class="form-control">
+                        <option value="ols">OLS (Linear Regression)</option>
+                        <option value="logit">Logistic Regression</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="dependentVar">Dependent Variable (Y):</label>
+                    <select id="dependentVar" class="form-control">
+                        <option value="">-- Select Variable --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="independentVars">Independent Variables (X):</label>
+                    <select id="independentVars" class="form-control" multiple size="8">
+                    </select>
+                    <small class="form-hint">Hold Ctrl (Windows) or Cmd (Mac) to select multiple variables</small>
+                </div>
+
+                <button class="btn btn-primary" onclick="runDiagnostics()" id="runBtn">
+                    <i class="fas fa-play"></i> Run Diagnostics
+                </button>
+            </div>
+
+            <!-- Computation Progress -->
+            <div class="section hidden" id="computationProgress">
+                <h3>Running Diagnostics...</h3>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill animated" id="computeProgressFill"></div>
+                    </div>
+                    <div class="progress-text" id="computeProgressText">Preparing data...</div>
+                </div>
+            </div>
+
+            <!-- P-Hacking Warning -->
+            <div id="phackingWarning" class="alert alert-warning hidden">
+                <i class="fas fa-exclamation-triangle"></i>
+                <strong>Specification Search Detected:</strong>
+                <span id="phackingMessage"></span>
+            </div>
+
+            <!-- Results Section -->
+            <div class="section hidden" id="resultsSection">
+                <h2><span class="step-number">3</span> Diagnostic Results</h2>
+
+                <!-- Model Summary -->
+                <div class="results-panel">
+                    <h3>Model Summary</h3>
+                    <div id="modelSummary"></div>
+                </div>
+
+                <!-- Coefficients Table -->
+                <div class="results-panel">
+                    <h3>Regression Coefficients</h3>
+                    <div class="table-controls">
+                        <button class="btn btn-small" onclick="downloadTable('coefficients')">
+                            <i class="fas fa-download"></i> Download CSV
+                        </button>
+                        <button class="btn btn-small" onclick="copyTable('coefficients')">
+                            <i class="fas fa-copy"></i> Copy to Clipboard
+                        </button>
+                    </div>
+                    <div id="coefficientsTable"></div>
+                </div>
+
+                <!-- Diagnostic Tests -->
+                <div class="results-panel">
+                    <h3>Diagnostic Tests</h3>
+                    <div id="diagnosticTests"></div>
+                </div>
+
+                <!-- Diagnostic Plots -->
+                <div class="results-panel">
+                    <h3>Diagnostic Plots</h3>
+                    <div id="diagnosticPlots" class="plots-grid"></div>
+                </div>
+
+                <!-- Corrections Panel -->
+                <div class="results-panel" id="correctionsPanel">
+                    <h3>Suggested Corrections</h3>
+                    <div id="correctionsList"></div>
+                </div>
+
+                <!-- Download Report -->
+                <div class="action-buttons">
+                    <button class="btn btn-primary" onclick="downloadReport()">
+                        <i class="fas fa-file-download"></i> Download Full Report (HTML)
+                    </button>
+                    <button class="btn btn-secondary" onclick="exportSession()">
+                        <i class="fas fa-history"></i> Export Session History
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>Regression Diagnostics Explainer v1.0 | Built with Pyodide | No data transmitted or stored</p>
+            <p><small>For educational and research purposes</small></p>
+        </div>
+    </footer>
+
+    <!-- Load Pyodide -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
